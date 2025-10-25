@@ -6,12 +6,14 @@ import { Loader2 } from "lucide-react";
 interface ProtectedRouteProps {
   children: React.ReactNode;
   requireAdmin?: boolean;
+  requireReviewer?: boolean;
 }
 
-const ProtectedRoute = ({ children, requireAdmin = false }: ProtectedRouteProps) => {
+const ProtectedRoute = ({ children, requireAdmin = false, requireReviewer = false }: ProtectedRouteProps) => {
   const [loading, setLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isReviewer, setIsReviewer] = useState(false);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -25,7 +27,7 @@ const ProtectedRoute = ({ children, requireAdmin = false }: ProtectedRouteProps)
 
       setIsAuthenticated(true);
 
-      if (requireAdmin) {
+      if (requireAdmin || requireReviewer) {
         const { data: userRoles } = await supabase
           .from("user_roles")
           .select("role")
@@ -33,6 +35,7 @@ const ProtectedRoute = ({ children, requireAdmin = false }: ProtectedRouteProps)
           .single();
 
         setIsAdmin(userRoles?.role === "admin");
+        setIsReviewer(userRoles?.role === "reviewer");
       }
 
       setLoading(false);
@@ -44,10 +47,11 @@ const ProtectedRoute = ({ children, requireAdmin = false }: ProtectedRouteProps)
       if (!session) {
         setIsAuthenticated(false);
         setIsAdmin(false);
+        setIsReviewer(false);
       } else {
         setIsAuthenticated(true);
         
-        if (requireAdmin) {
+        if (requireAdmin || requireReviewer) {
           const { data: userRoles } = await supabase
             .from("user_roles")
             .select("role")
@@ -55,13 +59,14 @@ const ProtectedRoute = ({ children, requireAdmin = false }: ProtectedRouteProps)
             .single();
 
           setIsAdmin(userRoles?.role === "admin");
+          setIsReviewer(userRoles?.role === "reviewer");
         }
       }
       setLoading(false);
     });
 
     return () => subscription.unsubscribe();
-  }, [requireAdmin]);
+  }, [requireAdmin, requireReviewer]);
 
   if (loading) {
     return (
@@ -76,6 +81,10 @@ const ProtectedRoute = ({ children, requireAdmin = false }: ProtectedRouteProps)
   }
 
   if (requireAdmin && !isAdmin) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  if (requireReviewer && !isReviewer && !isAdmin) {
     return <Navigate to="/dashboard" replace />;
   }
 

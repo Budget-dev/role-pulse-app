@@ -18,17 +18,19 @@ const Login = () => {
     const checkUser = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (session) {
-        const { data: userRoles } = await supabase
-          .from("user_roles")
-          .select("role")
-          .eq("user_id", session.user.id)
-          .single();
-        
-        if (userRoles?.role === "admin") {
-          navigate("/admin");
-        } else {
-          navigate("/dashboard");
-        }
+      const { data: userRoles } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", session.user.id)
+        .single();
+      
+      if (userRoles?.role === "admin") {
+        navigate("/admin");
+      } else if (userRoles?.role === "reviewer") {
+        navigate("/reviewer");
+      } else {
+        navigate("/dashboard");
+      }
       }
     };
     checkUser();
@@ -57,6 +59,8 @@ const Login = () => {
       
       if (userRoles?.role === "admin") {
         navigate("/admin");
+      } else if (userRoles?.role === "reviewer") {
+        navigate("/reviewer");
       } else {
         navigate("/dashboard");
       }

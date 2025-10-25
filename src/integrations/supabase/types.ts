@@ -22,6 +22,7 @@ export type Database = {
           id: string
           network: string
           reason: string | null
+          status: Database["public"]["Enums"]["entry_status"]
           user_id: string
         }
         Insert: {
@@ -31,6 +32,7 @@ export type Database = {
           id?: string
           network: string
           reason?: string | null
+          status?: Database["public"]["Enums"]["entry_status"]
           user_id: string
         }
         Update: {
@@ -40,6 +42,7 @@ export type Database = {
           id?: string
           network?: string
           reason?: string | null
+          status?: Database["public"]["Enums"]["entry_status"]
           user_id?: string
         }
         Relationships: []
@@ -125,6 +128,7 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "user" | "reviewer"
+      entry_status: "pending" | "approved" | "rejected"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -253,6 +257,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "user", "reviewer"],
+      entry_status: ["pending", "approved", "rejected"],
     },
   },
 } as const

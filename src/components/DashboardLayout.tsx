@@ -8,9 +8,10 @@ import { toast } from "sonner";
 interface DashboardLayoutProps {
   children: ReactNode;
   isAdmin?: boolean;
+  isReviewer?: boolean;
 }
 
-const DashboardLayout = ({ children, isAdmin = false }: DashboardLayoutProps) => {
+const DashboardLayout = ({ children, isAdmin = false, isReviewer = false }: DashboardLayoutProps) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [username, setUsername] = useState("");
@@ -43,6 +44,11 @@ const DashboardLayout = ({ children, isAdmin = false }: DashboardLayoutProps) =>
         { path: "/admin", label: "All Entries", icon: LayoutDashboard },
         { path: "/admin/alerts", label: "Send Alerts", icon: Bell },
       ]
+    : isReviewer
+    ? [
+        { path: "/reviewer", label: "Review Entries", icon: LayoutDashboard },
+        { path: "/reviewer/alerts", label: "Send Alerts", icon: Bell },
+      ]
     : [
         { path: "/dashboard", label: "Submit Entry", icon: LayoutDashboard },
         { path: "/dashboard/alerts", label: "My Alerts", icon: Bell },
@@ -66,7 +72,7 @@ const DashboardLayout = ({ children, isAdmin = false }: DashboardLayoutProps) =>
       >
         <div className="p-6">
           <h2 className={`font-bold text-xl text-foreground transition-opacity ${!sidebarOpen && "lg:opacity-0"}`}>
-            {isAdmin ? "Admin Panel" : "Dashboard"}
+            {isAdmin ? "Admin Panel" : isReviewer ? "Reviewer Panel" : "Dashboard"}
           </h2>
           {sidebarOpen && (
             <p className="text-sm text-muted-foreground mt-1">Welcome, {username}</p>

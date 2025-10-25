@@ -15,6 +15,7 @@ interface FrameEntry {
   frame_count: number;
   date: string;
   reason: string | null;
+  status: string;
   created_at: string;
 }
 
@@ -68,7 +69,7 @@ const UserDashboard = () => {
 
       if (error) throw error;
 
-      toast.success("Entry submitted successfully!");
+      toast.success("Entry submitted and pending approval!");
       setFormData({
         network: "",
         frameCount: "",
@@ -165,12 +166,13 @@ const UserDashboard = () => {
                     <TableHead>Frame Count</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead>Reason</TableHead>
+                    <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {entries.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={4} className="text-center text-muted-foreground">
+                      <TableCell colSpan={5} className="text-center text-muted-foreground">
                         No entries yet. Submit your first entry above!
                       </TableCell>
                     </TableRow>
@@ -181,6 +183,15 @@ const UserDashboard = () => {
                         <TableCell>{entry.frame_count}</TableCell>
                         <TableCell>{new Date(entry.date).toLocaleDateString()}</TableCell>
                         <TableCell className="text-muted-foreground">{entry.reason || "-"}</TableCell>
+                        <TableCell>
+                          <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                            entry.status === 'approved' ? 'bg-green-100 text-green-800' :
+                            entry.status === 'rejected' ? 'bg-red-100 text-red-800' :
+                            'bg-yellow-100 text-yellow-800'
+                          }`}>
+                            {entry.status}
+                          </span>
+                        </TableCell>
                       </TableRow>
                     ))
                   )}
