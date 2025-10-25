@@ -53,7 +53,11 @@ const Signup = () => {
       toast.success("Account created successfully!");
       navigate("/login");
     } catch (error: any) {
-      toast.error(error.message || "Failed to create account");
+      if (error.message?.includes("duplicate key value violates unique constraint") && error.message?.includes("username")) {
+        toast.error("Username already taken");
+      } else {
+        toast.error(error.message || "Failed to create account");
+      }
     } finally {
       setLoading(false);
     }
@@ -122,6 +126,7 @@ const Signup = () => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="user">User</SelectItem>
+                  <SelectItem value="reviewer">Reviewer</SelectItem>
                   <SelectItem value="admin">Admin</SelectItem>
                 </SelectContent>
               </Select>

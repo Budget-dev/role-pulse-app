@@ -10,6 +10,8 @@ import UserDashboard from "./pages/UserDashboard";
 import UserAlerts from "./pages/UserAlerts";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminAlerts from "./pages/AdminAlerts";
+import ReviewerDashboard from "./pages/ReviewerDashboard";
+import ReviewerAlerts from "./pages/ReviewerAlerts";
 import ProtectedRoute from "./components/ProtectedRoute";
 import NotFound from "./pages/NotFound";
 
@@ -54,6 +56,22 @@ const App = () => (
             element={
               <ProtectedRoute requireAdmin>
                 <AdminAlerts />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="/reviewer" 
+            element={
+              <ProtectedRoute requireReviewer>
+                <ReviewerDashboard />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="/reviewer/alerts" 
+            element={
+              <ProtectedRoute requireReviewer>
+                <ReviewerAlerts />
               </ProtectedRoute>
             } 
           />
