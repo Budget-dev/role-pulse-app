@@ -8,10 +8,10 @@ const Index = () => {
       <div className="max-w-3xl text-center space-y-8">
         <div>
           <h1 className="text-5xl font-bold text-foreground mb-4">
-          LabelTrack Pro
+            Frame Tracking System
           </h1>
           <p className="text-xl text-muted-foreground">
-          Empowering precision. Tracking every frame, every asset, every time.
+            Manage and monitor network frame counts with role-based dashboards
           </p>
         </div>
 
@@ -31,22 +31,22 @@ const Index = () => {
         </div>
 
         <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-6 text-left">
-          {/* <div className="p-6 border rounded-lg bg-card">
+          <div className="p-6 border rounded-lg bg-card">
             <h3 className="font-semibold text-lg mb-2">For Users</h3>
             <ul className="space-y-2 text-muted-foreground">
               <li>• Submit daily frame entries</li>
               <li>• Track your submission history</li>
               <li>• Receive alerts from admins</li>
             </ul>
-          </div> */}
-          {/* <div className="p-6 border rounded-lg bg-card">
+          </div>
+          <div className="p-6 border rounded-lg bg-card">
             <h3 className="font-semibold text-lg mb-2">For Admins</h3>
             <ul className="space-y-2 text-muted-foreground">
               <li>• View all user submissions</li>
               <li>• Monitor frame counts system-wide</li>
               <li>• Send alerts to individual users</li>
             </ul>
-          </div> */}
+          </div>
         </div>
       </div>
     </div>
