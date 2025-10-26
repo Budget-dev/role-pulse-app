@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import { z } from "zod";
 
 interface FrameEntry {
   id: string;
@@ -18,6 +19,41 @@ interface FrameEntry {
   status: string;
   created_at: string;
 }
+
+// Comprehensive validation schema for frame entries
+const frameEntrySchema = z.object({
+  network: z.string()
+    .trim()
+    .min(1, { message: "Network name is required" })
+    .max(100, { message: "Network name must be less than 100 characters" })
+    .regex(/^[a-zA-Z0-9\s\-_.]+$/, { message: "Network name contains invalid characters. Only letters, numbers, spaces, hyphens, underscores, and periods are allowed" }),
+  frameCount: z.string()
+    .min(1, { message: "Frame count is required" })
+    .transform(val => {
+      const num = parseInt(val, 10);
+      if (isNaN(num)) throw new Error("Frame count must be a valid number");
+      return num;
+    })
+    .pipe(
+      z.number()
+        .int({ message: "Frame count must be a whole number" })
+        .min(0, { message: "Frame count cannot be negative" })
+        .max(1000000, { message: "Frame count is too large (max: 1,000,000)" })
+    ),
+  date: z.string()
+    .min(1, { message: "Date is required" })
+    .refine(val => {
+      const date = new Date(val);
+      const now = new Date();
+      now.setHours(23, 59, 59, 999); // End of today
+      const minDate = new Date('2020-01-01');
+      return !isNaN(date.getTime()) && date >= minDate && date <= now;
+    }, { message: "Date must be between January 1, 2020 and today" }),
+  reason: z.string()
+    .max(500, { message: "Reason must be less than 500 characters" })
+    .optional()
+    .transform(val => val || null)
+});
 
 const UserDashboard = () => {
   const [loading, setLoading] = useState(false);
@@ -56,15 +92,18 @@ const UserDashboard = () => {
     setLoading(true);
 
     try {
+      // Validate input data
+      const validated = frameEntrySchema.parse(formData);
+
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error("Not authenticated");
 
       const { error } = await supabase.from("frame_entries").insert({
         user_id: session.user.id,
-        network: formData.network,
-        frame_count: parseInt(formData.frameCount),
-        date: formData.date,
-        reason: formData.reason || null
+        network: validated.network,
+        frame_count: validated.frameCount,
+        date: validated.date,
+        reason: validated.reason
       });
 
       if (error) throw error;
@@ -78,7 +117,12 @@ const UserDashboard = () => {
       });
       fetchEntries();
     } catch (error: any) {
-      toast.error(error.message || "Failed to submit entry");
+      if (error instanceof z.ZodError) {
+        // Display the first validation error
+        toast.error(error.errors[0].message);
+      } else {
+        toast.error(error.message || "Failed to submit entry");
+      }
     } finally {
       setLoading(false);
     }
