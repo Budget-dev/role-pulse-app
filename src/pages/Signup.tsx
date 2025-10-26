@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 
@@ -16,8 +15,7 @@ const Signup = () => {
     username: "",
     email: "",
     password: "",
-    confirmPassword: "",
-    role: "user"
+    confirmPassword: ""
   });
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -41,8 +39,7 @@ const Signup = () => {
         password: formData.password,
         options: {
           data: {
-            username: formData.username,
-            role: formData.role
+            username: formData.username
           },
           emailRedirectTo: `${window.location.origin}/`
         }
@@ -116,20 +113,6 @@ const Signup = () => {
                 onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
                 required
               />
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="role">Role</Label>
-              <Select value={formData.role} onValueChange={(value) => setFormData({ ...formData, role: value })}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select role" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="user">User</SelectItem>
-                  <SelectItem value="reviewer">Reviewer</SelectItem>
-                  <SelectItem value="admin">Admin</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
 
             <Button type="submit" className="w-full" disabled={loading}>
