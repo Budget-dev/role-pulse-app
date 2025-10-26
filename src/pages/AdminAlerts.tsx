@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Loader2, Send } from "lucide-react";
+import { z } from "zod";
 
 interface User {
   id: string;
@@ -48,12 +49,30 @@ const AdminAlerts = () => {
       return;
     }
 
-    setLoading(true);
+    // Validate message
+    const notificationSchema = z.object({
+      message: z.string()
+        .trim()
+        .min(1, "Message cannot be empty")
+        .max(1000, "Message too long (max 1000 characters)")
+        .refine(
+          msg => !/<script/i.test(msg),
+          "Invalid content detected"
+        ),
+      selectedUser: z.string().uuid("Invalid user ID")
+    });
 
     try {
+      const validated = notificationSchema.parse({ 
+        message: message.trim(), 
+        selectedUser 
+      });
+
+      setLoading(true);
+
       const { error } = await supabase.from("notifications").insert({
-        user_id: selectedUser,
-        message: message.trim(),
+        user_id: validated.selectedUser,
+        message: validated.message,
         status: "unread"
       });
 
@@ -63,7 +82,11 @@ const AdminAlerts = () => {
       setMessage("");
       setSelectedUser("");
     } catch (error: any) {
-      toast.error(error.message || "Failed to send alert");
+      if (error instanceof z.ZodError) {
+        toast.error(error.errors[0].message);
+      } else {
+        toast.error(error.message || "Failed to send alert");
+      }
     } finally {
       setLoading(false);
     }

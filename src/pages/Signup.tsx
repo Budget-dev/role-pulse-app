@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import { z } from "zod";
 
 const Signup = () => {
   const navigate = useNavigate();
@@ -21,25 +22,40 @@ const Signup = () => {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (formData.password !== formData.confirmPassword) {
-      toast.error("Passwords do not match");
-      return;
-    }
-
-    if (formData.password.length < 6) {
-      toast.error("Password must be at least 6 characters");
-      return;
-    }
-
-    setLoading(true);
+    // Comprehensive validation schema
+    const signupSchema = z.object({
+      username: z.string()
+        .trim()
+        .min(3, "Username must be at least 3 characters")
+        .max(30, "Username must be less than 30 characters")
+        .regex(/^[a-zA-Z0-9_-]+$/, "Username can only contain letters, numbers, underscores, and hyphens")
+        .refine(name => !name.toLowerCase().includes("admin"), "Reserved username"),
+      email: z.string()
+        .trim()
+        .email("Invalid email address")
+        .max(255, "Email too long")
+        .toLowerCase(),
+      password: z.string()
+        .min(10, "Password must be at least 10 characters")
+        .regex(/[A-Z]/, "Must contain uppercase letter")
+        .regex(/[a-z]/, "Must contain lowercase letter")
+        .regex(/[0-9]/, "Must contain a number"),
+      confirmPassword: z.string()
+    }).refine(data => data.password === data.confirmPassword, {
+      message: "Passwords do not match",
+      path: ["confirmPassword"]
+    });
 
     try {
-      const { error } = await supabase.auth.signUp({
-        email: formData.email,
-        password: formData.password,
+      const validated = signupSchema.parse(formData);
+      setLoading(true);
+
+      const { data, error } = await supabase.auth.signUp({
+        email: validated.email,
+        password: validated.password,
         options: {
           data: {
-            username: formData.username
+            username: validated.username
           },
           emailRedirectTo: `${window.location.origin}/`
         }
@@ -47,10 +63,14 @@ const Signup = () => {
 
       if (error) throw error;
 
-      toast.success("Account created successfully!");
-      navigate("/login");
+      if (data.user) {
+        toast.success("Account created successfully! You can now login.");
+        navigate("/login");
+      }
     } catch (error: any) {
-      if (error.message?.includes("duplicate key value violates unique constraint") && error.message?.includes("username")) {
+      if (error instanceof z.ZodError) {
+        toast.error(error.errors[0].message);
+      } else if (error.message?.includes("duplicate key value violates unique constraint") && error.message?.includes("username")) {
         toast.error("Username already taken");
       } else {
         toast.error(error.message || "Failed to create account");
