@@ -7,8 +7,9 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { Loader2, TrendingUp, CheckCircle, Clock, XCircle } from "lucide-react";
 import { z } from "zod";
+import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 
 interface FrameEntry {
   id: string;
@@ -128,13 +129,130 @@ const UserDashboard = () => {
     }
   };
 
+  // Calculate user statistics
+  const userStats = {
+    total: entries.length,
+    approved: entries.filter(e => e.status === "approved").length,
+    pending: entries.filter(e => e.status === "pending").length,
+    rejected: entries.filter(e => e.status === "rejected").length,
+    totalFrames: entries.reduce((sum, e) => sum + e.frame_count, 0)
+  };
+
+  // Prepare chart data - last 7 entries
+  const recentEntries = entries.slice(0, 7).reverse();
+  const trendData = recentEntries.map(entry => ({
+    date: new Date(entry.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    frames: entry.frame_count,
+    network: entry.network
+  }));
+
+  // Network breakdown
+  const networkBreakdown = entries.reduce((acc: any[], entry) => {
+    const existing = acc.find(item => item.network === entry.network);
+    if (existing) {
+      existing.count += 1;
+      existing.totalFrames += entry.frame_count;
+    } else {
+      acc.push({ network: entry.network, count: 1, totalFrames: entry.frame_count });
+    }
+    return acc;
+  }, []);
+
   return (
     <DashboardLayout>
       <div className="max-w-6xl mx-auto space-y-6">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Submit Frame Entry</h1>
-          <p className="text-muted-foreground mt-1">Enter your daily network frame data</p>
+          <h1 className="text-3xl font-bold text-foreground">My Dashboard</h1>
+          <p className="text-muted-foreground mt-1">Track your frame entries and analytics</p>
         </div>
+
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Entries</CardTitle>
+              <TrendingUp className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{userStats.total}</div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Approved</CardTitle>
+              <CheckCircle className="h-4 w-4 text-green-600" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-green-600">{userStats.approved}</div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Pending</CardTitle>
+              <Clock className="h-4 w-4 text-yellow-600" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-yellow-600">{userStats.pending}</div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Frames</CardTitle>
+              <TrendingUp className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{userStats.totalFrames.toLocaleString()}</div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Charts Row */}
+        {entries.length > 0 && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Trend Chart */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Recent Activity</CardTitle>
+                <CardDescription>Your last 7 frame entries</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={250}>
+                  <LineChart data={trendData}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="date" />
+                    <YAxis />
+                    <Tooltip />
+                    <Legend />
+                    <Line type="monotone" dataKey="frames" stroke="#8b5cf6" name="Frame Count" />
+                  </LineChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+
+            {/* Network Breakdown */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Network Breakdown</CardTitle>
+                <CardDescription>Total frames by network</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={250}>
+                  <BarChart data={networkBreakdown}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="network" />
+                    <YAxis />
+                    <Tooltip />
+                    <Legend />
+                    <Bar dataKey="totalFrames" fill="#10b981" name="Total Frames" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+          </div>
+        )}
 
         <Card>
           <CardHeader>

@@ -67,14 +67,19 @@ const ReviewerDashboard = () => {
       const { error } = await supabase
         .from("frame_entries")
         .update({ status: "approved" })
-        .eq("id", id);
+        .eq("id", id)
+        .eq("status", "pending"); // Ensure we only update pending entries
 
-      if (error) throw error;
+      if (error) {
+        console.error("Approve error:", error);
+        throw error;
+      }
 
       toast.success("Entry approved!");
       fetchPendingEntries();
     } catch (error: any) {
-      toast.error("Failed to approve entry");
+      console.error("Failed to approve:", error);
+      toast.error(error.message || "Failed to approve entry. Make sure you have reviewer permissions.");
     }
   };
 
@@ -83,14 +88,19 @@ const ReviewerDashboard = () => {
       const { error } = await supabase
         .from("frame_entries")
         .update({ status: "rejected" })
-        .eq("id", id);
+        .eq("id", id)
+        .eq("status", "pending"); // Ensure we only update pending entries
 
-      if (error) throw error;
+      if (error) {
+        console.error("Reject error:", error);
+        throw error;
+      }
 
       toast.success("Entry rejected");
       fetchPendingEntries();
     } catch (error: any) {
-      toast.error("Failed to reject entry");
+      console.error("Failed to reject:", error);
+      toast.error(error.message || "Failed to reject entry. Make sure you have reviewer permissions.");
     }
   };
 
