@@ -1,190 +1,206 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/DashboardLayout";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { toast } from "sonner";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
-import { Users, TrendingUp, CheckCircle, XCircle } from "lucide-react";
+import { Users, FileCheck, Clock, XCircle, TrendingUp, Activity } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
-interface FrameEntry {
-  id: string;
-  network: string;
-  frame_count: number;
-  date: string;
-  reason: string | null;
-  created_at: string;
-  profiles: {
-    username: string;
-  };
+interface Stats {
+  totalUsers: number;
+  totalEntries: number;
+  approvedEntries: number;
+  rejectedEntries: number;
+  pendingEntries: number;
 }
 
 const AdminDashboard = () => {
-  const [entries, setEntries] = useState<FrameEntry[]>([]);
-  const [stats, setStats] = useState({
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState<Stats>({
     totalUsers: 0,
     totalEntries: 0,
     approvedEntries: 0,
     rejectedEntries: 0,
-    pendingEntries: 0
+    pendingEntries: 0,
   });
+  const [activityData, setActivityData] = useState<any[]>([]);
+  const [networkData, setNetworkData] = useState<any[]>([]);
 
   useEffect(() => {
-    fetchAllEntries();
-    fetchStats();
+    fetchDashboardData();
   }, []);
 
-  const fetchAllEntries = async () => {
-    const { data, error } = await supabase
-      .from("frame_entries")
-      .select("*, user_id")
-      .order("date", { ascending: false });
-
-    if (error) {
-      toast.error("Failed to fetch entries");
-      return;
-    }
-
-    // Fetch usernames separately
-    const entriesWithUsernames = await Promise.all(
-      (data || []).map(async (entry) => {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("username")
-          .eq("id", entry.user_id)
-          .single();
-        
-        return {
-          ...entry,
-          profiles: { username: profile?.username || "Unknown" }
-        };
-      })
-    );
-
-    setEntries(entriesWithUsernames as any);
-  };
-
-  const fetchStats = async () => {
+  const fetchDashboardData = async () => {
+    setLoading(true);
     try {
-      // Get total users
+      // Fetch user count
       const { count: userCount } = await supabase
         .from("profiles")
         .select("*", { count: "exact", head: true });
 
-      // Get all entries with status
-      const { data: allEntries } = await supabase
+      // Fetch entry stats
+      const { data: entriesData } = await supabase
         .from("frame_entries")
-        .select("status");
+        .select("status, network, date, frame_count");
 
-      const approved = allEntries?.filter(e => e.status === "approved").length || 0;
-      const rejected = allEntries?.filter(e => e.status === "rejected").length || 0;
-      const pending = allEntries?.filter(e => e.status === "pending").length || 0;
+      const totalEntries = entriesData?.length || 0;
+      const approvedEntries = entriesData?.filter((e) => e.status === "approved").length || 0;
+      const rejectedEntries = entriesData?.filter((e) => e.status === "rejected").length || 0;
+      const pendingEntries = entriesData?.filter((e) => e.status === "pending").length || 0;
 
       setStats({
         totalUsers: userCount || 0,
-        totalEntries: allEntries?.length || 0,
-        approvedEntries: approved,
-        rejectedEntries: rejected,
-        pendingEntries: pending
+        totalEntries,
+        approvedEntries,
+        rejectedEntries,
+        pendingEntries,
       });
-    } catch (error) {
-      console.error("Failed to fetch stats:", error);
+
+      // Process activity data (last 7 days)
+      const last7Days = Array.from({ length: 7 }, (_, i) => {
+        const date = new Date();
+        date.setDate(date.getDate() - (6 - i));
+        return date.toISOString().split("T")[0];
+      });
+
+      const activityByDay = last7Days.map((date) => {
+        const dayEntries = entriesData?.filter((e) => e.date === date) || [];
+        return {
+          date: new Date(date).toLocaleDateString("en-US", { weekday: "short" }),
+          entries: dayEntries.length,
+          frames: dayEntries.reduce((sum, e) => sum + e.frame_count, 0),
+        };
+      });
+      setActivityData(activityByDay);
+
+      // Process network distribution
+      const networkGroups = entriesData?.reduce((acc: any, entry) => {
+        acc[entry.network] = (acc[entry.network] || 0) + 1;
+        return acc;
+      }, {}) || {};
+
+      const networkStats = Object.entries(networkGroups).map(([name, value]) => ({
+        name,
+        value,
+      }));
+      setNetworkData(networkStats);
+
+    } catch (error: any) {
+      console.error("Failed to fetch dashboard data:", error);
+    } finally {
+      setLoading(false);
     }
   };
 
-  // Prepare chart data
+  const COLORS = ["hsl(var(--primary))", "hsl(var(--accent))", "hsl(var(--destructive))", "hsl(var(--secondary))"];
+
   const statusData = [
-    { name: "Approved", value: stats.approvedEntries, color: "#10b981" },
-    { name: "Rejected", value: stats.rejectedEntries, color: "#ef4444" },
-    { name: "Pending", value: stats.pendingEntries, color: "#f59e0b" }
+    { name: "Approved", value: stats.approvedEntries, color: "hsl(var(--accent))" },
+    { name: "Pending", value: stats.pendingEntries, color: "hsl(var(--secondary))" },
+    { name: "Rejected", value: stats.rejectedEntries, color: "hsl(var(--destructive))" },
   ];
 
-  // Network distribution data
-  const networkData = entries.reduce((acc: any[], entry) => {
-    const existing = acc.find(item => item.network === entry.network);
-    if (existing) {
-      existing.count += 1;
-      existing.totalFrames += entry.frame_count;
-    } else {
-      acc.push({ network: entry.network, count: 1, totalFrames: entry.frame_count });
-    }
-    return acc;
-  }, []);
+  const statCards = [
+    { title: "Total Users", value: stats.totalUsers, icon: Users, color: "text-primary" },
+    { title: "Total Entries", value: stats.totalEntries, icon: Activity, color: "text-primary" },
+    { title: "Approved", value: stats.approvedEntries, icon: FileCheck, color: "text-accent" },
+    { title: "Pending", value: stats.pendingEntries, icon: Clock, color: "text-secondary-foreground" },
+    { title: "Rejected", value: stats.rejectedEntries, icon: XCircle, color: "text-destructive" },
+  ];
 
-  // Daily trend data (last 7 days)
-  const last7Days = Array.from({ length: 7 }, (_, i) => {
-    const date = new Date();
-    date.setDate(date.getDate() - (6 - i));
-    return date.toISOString().split('T')[0];
-  });
-
-  const dailyData = last7Days.map(date => {
-    const dayEntries = entries.filter(e => e.date === date);
-    return {
-      date: new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-      entries: dayEntries.length,
-      frames: dayEntries.reduce((sum, e) => sum + e.frame_count, 0)
-    };
-  });
+  if (loading) {
+    return (
+      <DashboardLayout isAdmin>
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <Loader2 className="h-12 w-12 animate-spin text-primary" />
+        </div>
+      </DashboardLayout>
+    );
+  }
 
   return (
     <DashboardLayout isAdmin>
       <div className="max-w-7xl mx-auto space-y-6">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Admin Dashboard</h1>
-          <p className="text-muted-foreground mt-1">Complete overview of all system data and analytics</p>
+        {/* Header */}
+        <div className="flex items-center gap-3">
+          <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
+            <TrendingUp className="h-6 w-6 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-3xl font-bold text-foreground">Analytics Dashboard</h1>
+            <p className="text-muted-foreground">Real-time insights and performance metrics</p>
+          </div>
         </div>
 
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Users</CardTitle>
-              <Users className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.totalUsers}</div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Entries</CardTitle>
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.totalEntries}</div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Approved</CardTitle>
-              <CheckCircle className="h-4 w-4 text-green-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-green-600">{stats.approvedEntries}</div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Rejected</CardTitle>
-              <XCircle className="h-4 w-4 text-red-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-red-600">{stats.rejectedEntries}</div>
-            </CardContent>
-          </Card>
+        {/* Stats Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+          {statCards.map((stat, index) => {
+            const Icon = stat.icon;
+            return (
+              <Card key={index} className="relative overflow-hidden">
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">
+                      {stat.title}
+                    </CardTitle>
+                    <Icon className={`h-4 w-4 ${stat.color}`} />
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className={`text-3xl font-bold ${stat.color}`}>
+                    {stat.value}
+                  </div>
+                </CardContent>
+                <div className={`absolute bottom-0 left-0 right-0 h-1 ${stat.color} opacity-20`} />
+              </Card>
+            );
+          })}
         </div>
 
-        {/* Charts Row */}
+        {/* Charts Row 1 */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Status Distribution Pie Chart */}
+          {/* Activity Chart */}
+          <Card>
+            <CardHeader>
+              <CardTitle>7-Day Activity Trend</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={300}>
+                <LineChart data={activityData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" />
+                  <YAxis stroke="hsl(var(--muted-foreground))" />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
+                      borderRadius: "var(--radius)",
+                    }}
+                  />
+                  <Legend />
+                  <Line
+                    type="monotone"
+                    dataKey="entries"
+                    stroke="hsl(var(--primary))"
+                    strokeWidth={2}
+                    name="Entries"
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="frames"
+                    stroke="hsl(var(--accent))"
+                    strokeWidth={2}
+                    name="Total Frames"
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          {/* Status Distribution */}
           <Card>
             <CardHeader>
               <CardTitle>Entry Status Distribution</CardTitle>
-              <CardDescription>Breakdown of all submission statuses</CardDescription>
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={300}>
@@ -195,7 +211,7 @@ const AdminDashboard = () => {
                     cy="50%"
                     labelLine={false}
                     label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
-                    outerRadius={80}
+                    outerRadius={100}
                     fill="#8884d8"
                     dataKey="value"
                   >
@@ -203,93 +219,44 @@ const AdminDashboard = () => {
                       <Cell key={`cell-${index}`} fill={entry.color} />
                     ))}
                   </Pie>
-                  <Tooltip />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
+                      borderRadius: "var(--radius)",
+                    }}
+                  />
                 </PieChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-
-          {/* Daily Trend Line Chart */}
-          <Card>
-            <CardHeader>
-              <CardTitle>7-Day Activity Trend</CardTitle>
-              <CardDescription>Daily entries and frame counts</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={dailyData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="date" />
-                  <YAxis />
-                  <Tooltip />
-                  <Legend />
-                  <Line type="monotone" dataKey="entries" stroke="#8b5cf6" name="Entries" />
-                  <Line type="monotone" dataKey="frames" stroke="#10b981" name="Total Frames" />
-                </LineChart>
               </ResponsiveContainer>
             </CardContent>
           </Card>
         </div>
 
-        {/* Network Distribution Bar Chart */}
+        {/* Network Distribution */}
         <Card>
           <CardHeader>
             <CardTitle>Network Distribution</CardTitle>
-            <CardDescription>Total frames per network</CardDescription>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={networkData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="network" />
-                <YAxis />
-                <Tooltip />
-                <Legend />
-                <Bar dataKey="totalFrames" fill="#8b5cf6" name="Total Frames" />
-                <Bar dataKey="count" fill="#10b981" name="Entry Count" />
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" />
+                <YAxis stroke="hsl(var(--muted-foreground))" />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "hsl(var(--card))",
+                    border: "1px solid hsl(var(--border))",
+                    borderRadius: "var(--radius)",
+                  }}
+                />
+                <Bar dataKey="value" name="Entries">
+                  {networkData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Daily Frame Entries</CardTitle>
-            <CardDescription>Complete list of all frame count submissions from all users</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Username</TableHead>
-                    <TableHead>Network</TableHead>
-                    <TableHead>Frame Count</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Reason</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {entries.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
-                        No entries yet
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    entries.map((entry) => (
-                      <TableRow key={entry.id}>
-                        <TableCell className="font-medium">{entry.profiles?.username}</TableCell>
-                        <TableCell>{entry.network}</TableCell>
-                        <TableCell>{entry.frame_count}</TableCell>
-                        <TableCell>{new Date(entry.date).toLocaleDateString()}</TableCell>
-                        <TableCell className="text-muted-foreground">{entry.reason || "-"}</TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </div>
           </CardContent>
         </Card>
       </div>

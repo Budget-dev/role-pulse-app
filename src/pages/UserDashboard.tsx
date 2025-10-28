@@ -4,10 +4,11 @@ import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
-import { Loader2, TrendingUp, CheckCircle, Clock, XCircle } from "lucide-react";
+import { Loader2, TrendingUp, CheckCircle, Clock, XCircle, Bell } from "lucide-react";
 import { z } from "zod";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 
@@ -86,6 +87,28 @@ const UserDashboard = () => {
     }
 
     setEntries(data || []);
+  };
+
+  const sendAlert = async () => {
+    if (!formData.reason.trim()) {
+      toast.error("Please provide a reason before sending alert");
+      return;
+    }
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error("Not authenticated");
+
+      await supabase.from("notifications").insert({
+        user_id: session.user.id,
+        message: `Alert for ${formData.network || 'entry'}: ${formData.reason}`,
+        status: "unread",
+      });
+
+      toast.success("Alert sent to admins!");
+    } catch (error: any) {
+      toast.error("Failed to send alert");
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -298,12 +321,25 @@ const UserDashboard = () => {
 
                 <div className="space-y-2">
                   <Label htmlFor="reason">Reason (Optional)</Label>
-                  <Input
-                    id="reason"
-                    placeholder="e.g., Regular maintenance"
-                    value={formData.reason}
-                    onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
-                  />
+                  <div className="flex gap-2">
+                    <Textarea
+                      id="reason"
+                      placeholder="e.g., Regular maintenance"
+                      value={formData.reason}
+                      onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
+                      className="min-h-[80px]"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={sendAlert}
+                      className="h-auto shrink-0"
+                      title="Send alert to admins"
+                    >
+                      <Bell className="h-4 w-4 mr-2" />
+                      Alert
+                    </Button>
+                  </div>
                 </div>
               </div>
 

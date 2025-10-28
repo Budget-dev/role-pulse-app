@@ -9,6 +9,7 @@ import Login from "./pages/Login";
 import UserDashboard from "./pages/UserDashboard";
 import UserAlerts from "./pages/UserAlerts";
 import AdminDashboard from "./pages/AdminDashboard";
+import AdminEntries from "./pages/AdminEntries";
 import AdminAlerts from "./pages/AdminAlerts";
 import ReviewerDashboard from "./pages/ReviewerDashboard";
 import ReviewerAlerts from "./pages/ReviewerAlerts";
@@ -52,7 +53,15 @@ const App = () => (
             } 
           />
           <Route 
-            path="/admin/alerts" 
+            path="/admin/entries" 
+            element={
+              <ProtectedRoute requireAdmin>
+                <AdminEntries />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="/admin/alerts"
             element={
               <ProtectedRoute requireAdmin>
                 <AdminAlerts />

@@ -41,7 +41,8 @@ const DashboardLayout = ({ children, isAdmin = false, isReviewer = false }: Dash
 
   const navItems = isAdmin
     ? [
-        { path: "/admin", label: "All Entries", icon: LayoutDashboard },
+        { path: "/admin", label: "Dashboard", icon: LayoutDashboard },
+        { path: "/admin/entries", label: "All Entries", icon: LayoutDashboard },
         { path: "/admin/alerts", label: "Send Alerts", icon: Bell },
       ]
     : isReviewer
